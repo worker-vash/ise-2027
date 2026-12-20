@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027 산업안전기사 1회차 · 하루 1시간 합격 대시보드</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="2027 산안기" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">2027 1회차 · 5과목 개편</span>
+        <h1>산업안전기사 합격 대시보드</h1>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-export-ics" class="btn btn-ghost" title="구글/애플 캘린더에 1회차 주요 일정 추가">📅 캘린더(.ics)</button>
+        <button id="btn-export-json" class="btn btn-ghost" title="학습 기록 JSON 백업">💾 백업</button>
+        <label class="btn btn-ghost file-label" title="백업 파일 불러오기">
+          📂 복원
+          <input type="file" id="input-import-json" accept=".json" hidden />
+        </label>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="home">🏠 오늘의 1시간</button>
+      <button class="tab" data-tab="roadmap">🗺️ 8주 로드맵 · 5과목</button>
+      <button class="tab" data-tab="quiz">📝 문제풀이 · 오답노트</button>
+      <button class="tab" data-tab="past5">📂 최근 5년 기출 · 오답분석</button>
+      <button class="tab" data-tab="flashcards">💡 이해 암기장</button>
+      <button class="tab" data-tab="analytics">📊 성적 분석 · 무료자료</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- ==================== TAB 1: 오늘의 1시간 ==================== -->
+    <section id="tab-home" class="tab-panel active">
+      <div class="dday-grid" id="dday-cards"></div>
+
+      <div class="grid-2">
+        <!-- 오늘의 60분 루틴 + 타이머 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>⏱️ 오늘의 1시간 루틴</h2>
+              <p class="sub">매일 60분만 꾸준히 채우면 1회차 합격선에 도달합니다.</p>
+            </div>
+            <span class="pill pill-emerald" id="today-minutes-badge">오늘 0 / 60분</span>
+          </div>
+
+          <div class="timer-box">
+            <div class="timer-display" id="timer-display">25:00</div>
+            <div class="timer-presets">
+              <button class="chip active" data-min="25">25분 집중</button>
+              <button class="chip" data-min="15">15분 복습</button>
+              <button class="chip" data-min="60">60분 풀타임</button>
+            </div>
+            <div class="timer-controls">
+              <button id="btn-timer-toggle" class="btn btn-primary">▶ 공부 시작</button>
+              <button id="btn-timer-reset" class="btn btn-outline">초기화</button>
+              <button id="btn-add-15m" class="btn btn-ghost">+15분 수동 기록</button>
+            </div>
+          </div>
+
+          <div class="routine-list" id="routine-list"></div>
+        </div>
+
+        <!-- 학습 잔디 & 망각곡선 복습 큐 -->
+        <div class="stack">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>🌱 매일 출석 스트릭</h2>
+                <p class="sub">하루 15분 이상 공부하거나 문제를 풀면 잔디가 심어집니다.</p>
+              </div>
+              <span class="pill pill-amber" id="streak-badge">🔥 0일 연속</span>
+            </div>
+            <div class="heatmap" id="heatmap"></div>
+            <div class="heatmap-legend">
+              <span>적음</span>
+              <span class="hm-cell l0"></span>
+              <span class="hm-cell l1"></span>
+              <span class="hm-cell l2"></span>
+              <span class="hm-cell l3"></span>
+              <span>60분+</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>🔁 오늘 복습할 오답 (망각곡선)</h2>
+                <p class="sub">틀린 문제는 1일 · 3일 · 7일 뒤 자동으로 다시 띄워드립니다.</p>
+              </div>
+              <span class="pill pill-red" id="due-wrong-badge">0문제</span>
+            </div>
+            <div id="due-wrong-preview" class="due-box"></div>
+          </div>
+
+          <div class="card verified-banner">
+            <h3>✅ 전 문항 · 암기카드 공식 법령 검수 완료</h3>
+            <p>
+              본 대시보드에 수록된 모든 법령 수치와 공식은 <strong>현행 국가법령정보센터(산업안전보건법 · 산업안전보건기준에 관한 규칙)</strong> 및
+              <strong>2027년 개편 5과목 출제기준</strong>을 바탕으로 1차 검수 및 계산 검산을 거쳤습니다.
+              모든 문항에 <em>정답 원리 + 오답 이유 + 법령 출처</em>가 함께 제공됩니다.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 8주 로드맵 · 5과목 ==================== -->
+    <section id="tab-roadmap" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>🗓️ 2027 1회차 대비 8주 로드맵 (하루 1시간)</h2>
+            <p class="sub">2026-12-21 시작 → 2027-02-12 필기시험 시작 기준 · 원서접수(1/18~21) 절대 놓치지 마세요!</p>
+          </div>
+          <span class="pill pill-emerald" id="roadmap-progress-badge">0 / 8주 완료</span>
+        </div>
+        <div class="roadmap-list" id="roadmap-list"></div>
+      </div>
+
+      <div class="card" style="margin-top: 20px;">
+        <div class="card-header">
+          <div>
+            <h2>📚 2027 개편 5과목 단원별 진도 체크</h2>
+            <p class="sub">기존 6과목(120문항) → 5과목(100문항, 전기+화학 통합) 기준으로 정리했습니다.</p>
+          </div>
+          <span class="pill pill-blue" id="topic-progress-badge">0% 완료</span>
+        </div>
+        <div class="subjects-grid" id="subjects-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 문제풀이 · 오답노트 ==================== -->
+    <section id="tab-quiz" class="tab-panel">
+      <div class="card">
+        <div class="quiz-toolbar">
+          <div class="filter-group">
+            <select id="quiz-subject-filter" class="select">
+              <option value="all">전체 5과목 (100문항 · 실전 1회분)</option>
+              <option value="s1">1과목: 산업재해 예방 및 안전보건교육 (20문항)</option>
+              <option value="s2">2과목: 인간공학 및 위험성 평가·관리 (20문항)</option>
+              <option value="s3">3과목: 기계·기구 및 설비 안전관리 (20문항)</option>
+              <option value="s4">4과목: 전기 및 화학설비 안전관리 (20문항)</option>
+              <option value="s5">5과목: 건설공사 안전관리 (20문항)</option>
+            </select>
+            <select id="quiz-mode-filter" class="select">
+              <option value="practice">일반 풀이 (순서대로)</option>
+              <option value="random">랜덤 20문항 (1과목 실전 분량)</option>
+              <option value="mock100">🔥 실전 100문항 전체 셔플</option>
+              <option value="wrong">오답노트만 집중 복습</option>
+              <option value="due">오늘 망각곡선 복습 예정</option>
+            </select>
+            <button id="btn-start-quiz" class="btn btn-primary">문제 불러오기</button>
+          </div>
+          <div class="filter-group">
+            <button id="btn-reset-quiz-stats" class="btn btn-ghost" title="모든 문제 풀이 및 오답 기록 초기화">🧹 기록 초기화</button>
+            <button id="btn-toggle-add-q" class="btn btn-outline">➕ 외부 CBT 오답 직접 추가</button>
+          </div>
+        </div>
+
+        <!-- 사용자 직접 오답/문제 추가 폼 -->
+        <form id="custom-q-form" class="custom-form hidden">
+          <h3>외부 CBT에서 틀린 문제 나만의 오답노트에 저장</h3>
+          <div class="form-row">
+            <select id="cq-subject" class="select" required>
+              <option value="s1">1과목: 안전관리·교육</option>
+              <option value="s2">2과목: 인간공학·위험평가</option>
+              <option value="s3">3과목: 기계안전</option>
+              <option value="s4">4과목: 전기·화학(통합)</option>
+              <option value="s5">5과목: 건설안전</option>
+            </select>
+            <input type="text" id="cq-topic" class="input" placeholder="단원명 (예: 비계 벽이음)" required />
+          </div>
+          <textarea id="cq-question" class="textarea" rows="2" placeholder="문제 내용을 입력하세요" required></textarea>
+          <div class="form-grid-2">
+            <input type="text" id="cq-c0" class="input" placeholder="보기 ①" required />
+            <input type="text" id="cq-c1" class="input" placeholder="보기 ②" required />
+            <input type="text" id="cq-c2" class="input" placeholder="보기 ③" required />
+            <input type="text" id="cq-c3" class="input" placeholder="보기 ④" required />
+          </div>
+          <div class="form-row">
+            <select id="cq-answer" class="select" required>
+              <option value="0">정답: ①번</option>
+              <option value="1">정답: ②번</option>
+              <option value="2">정답: ③번</option>
+              <option value="3">정답: ④번</option>
+            </select>
+            <input type="text" id="cq-source" class="input" placeholder="출처 (예: comcbt 2025년 기출)" />
+          </div>
+          <textarea id="cq-explanation" class="textarea" rows="2" placeholder="왜 정답인지 해설/이유를 적어두면 복습 효과가 2배가 됩니다" required></textarea>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">오답노트에 저장</button>
+            <button type="button" id="btn-cancel-cq" class="btn btn-ghost">취소</button>
+          </div>
+        </form>
+
+        <!-- 문제 표시 영역 -->
+        <div id="quiz-stage" class="quiz-stage"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 최근 5년 기출 · 오답분석 ==================== -->
+    <section id="tab-past5" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>📂 최근 5년 기출 회독 보드 (2022 ~ 2026 · 15회차)</h2>
+            <p class="sub">전용 폴더(<code>기출5개년/</code>)에서 5개년 출제 트렌드와 회독 횟수를 관리하고, 각 회차 빈출 문제를 바로 풀어볼 수 있습니다.</p>
+          </div>
+          <span class="pill pill-red" id="past5-summary-badge">0 / 15회차 완료</span>
+        </div>
+
+        <div class="filter-bar">
+          <div class="chip-group" id="past5-year-chips">
+            <button class="chip active" data-year="all">전체 5개년</button>
+            <button class="chip" data-year="2026">2026년</button>
+            <button class="chip" data-year="2025">2025년</button>
+            <button class="chip" data-year="2024">2024년</button>
+            <button class="chip" data-year="2023">2023년</button>
+            <button class="chip" data-year="2022">2022년</button>
+          </div>
+        </div>
+
+        <div id="past5-grid" class="past-grid"></div>
+      </div>
+
+      <div class="card" style="margin-top: 20px;">
+        <div class="card-header">
+          <div>
+            <h2>🔍 내가 틀리는 문제 정밀 분석 (오답 유형 · 취약 단원)</h2>
+            <p class="sub">내가 어떤 유형(계산형 / 법령수치형 / 개념형)과 어느 단원에서 자주 틀리는지 자동으로 진단합니다.</p>
+          </div>
+          <button id="btn-retry-weak-all" class="btn btn-primary">🔥 취약 문제만 바로 다시 풀기</button>
+        </div>
+
+        <div id="error-type-grid" class="grid-3" style="margin-bottom: 20px;"></div>
+
+        <div class="grid-2" style="margin-bottom: 20px;">
+          <div>
+            <h3 style="font-size:0.95rem; font-weight:800; margin-bottom:10px;">📌 과목별 오답 집중도</h3>
+            <div id="weak-subject-bars" class="subject-bars"></div>
+          </div>
+          <div>
+            <h3 style="font-size:0.95rem; font-weight:800; margin-bottom:10px;">⚠️ 취약 단원 TOP 5</h3>
+            <div id="weak-topic-ranking" class="weak-list"></div>
+          </div>
+        </div>
+
+        <div>
+          <h3 style="font-size:0.95rem; font-weight:800; margin-bottom:10px;">📋 자주 틀리는 문제 리스트 (오답 많은 순)</h3>
+          <div id="weak-questions-list" class="weak-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: 이해 암기장 ==================== -->
+    <section id="tab-flashcards" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>💡 이유와 함께 이해하는 핵심 암기장</h2>
+            <p class="sub">카드를 클릭하면 정답과 함께 <strong>"왜 이런 기준/공식이 나왔는지"</strong> 원리 설명이 펼쳐집니다.</p>
+          </div>
+          <span class="pill pill-emerald" id="fc-mastered-badge">0 / 30 완료</span>
+        </div>
+        <div class="filter-bar">
+          <div class="chip-group" id="fc-subject-chips">
+            <button class="chip active" data-subj="all">전체</button>
+            <button class="chip" data-subj="s1">1과목</button>
+            <button class="chip" data-subj="s2">2과목</button>
+            <button class="chip" data-subj="s3">3과목</button>
+            <button class="chip" data-subj="s4">4과목(통합)</button>
+            <button class="chip" data-subj="s5">5과목</button>
+          </div>
+          <label class="toggle-check">
+            <input type="checkbox" id="fc-only-unmastered" />
+            <span>아직 못 외운 카드만 보기</span>
+          </label>
+        </div>
+        <div id="flashcard-grid" class="flashcard-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: 성적 분석 · 무료 자료 ==================== -->
+    <section id="tab-analytics" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>📊 5과목 합격 예측 & 과락 경고</h2>
+              <p class="sub">합격 기준: 과목당 40점 이상(과락 금지) & 전 과목 평균 60점 이상</p>
+            </div>
+            <span class="pill pill-blue" id="overall-avg-badge">평균 -점</span>
+          </div>
+          <div id="subject-bars" class="subject-bars"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>✍️ 외부 CBT 모의고사 점수 기록</h2>
+              <p class="sub">comcbt · 모두CBT에서 푼 모의고사 점수를 입력해 추이를 관리하세요.</p>
+            </div>
+          </div>
+          <form id="mock-score-form" class="mock-form">
+            <input type="text" id="mock-title" class="input" placeholder="회차/메모 (예: 모두CBT 2025년 1회)" required />
+            <div class="mock-scores-grid">
+              <label>1과목 <input type="number" id="ms-s1" min="0" max="100" step="5" value="60" required /></label>
+              <label>2과목 <input type="number" id="ms-s2" min="0" max="100" step="5" value="60" required /></label>
+              <label>3과목 <input type="number" id="ms-s3" min="0" max="100" step="5" value="60" required /></label>
+              <label>4과목 <input type="number" id="ms-s4" min="0" max="100" step="5" value="60" required /></label>
+              <label>5과목 <input type="number" id="ms-s5" min="0" max="100" step="5" value="60" required /></label>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">모의고사 점수 기록하기</button>
+          </form>
+          <div id="mock-history" class="mock-history"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 20px;">
+        <div class="card-header">
+          <div>
+            <h2>🌐 무료 학습 자료 & CBT 기출 허브</h2>
+            <p class="sub">공식 법령·출제기준과 무료 CBT 기출 사이트를 한곳에서 바로 이동하세요.</p>
+          </div>
+        </div>
+        <div id="resources-grid" class="resources-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>2027 산업안전기사 1회차 합격 대시보드 · 모든 학습 데이터는 브라우저에 자동 저장됩니다. (주기적 JSON 백업 권장)</p>
+  </footer>
+
+  <script src="data/schedule.js"></script>
+  <script src="data/flashcards.js"></script>
+  <script src="data/questions.js"></script>
+  <script src="data/questions_extra.js"></script>
+  <script src="기출5개년/past5years.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "2027 산업안전기사 1회차 합격 대시보드",
+  "short_name": "2027 산안기",
+  "description": "2027 산업안전기사 1회차 5과목 개편 대비 하루 1시간 합격 대시보드 · 100문항 · 기출 5개년 · 암기카드",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
