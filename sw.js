@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ise-2027-v1';
+const CACHE_NAME = 'ise-2027-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,8 @@ const ASSETS = [
   './data/flashcards.js',
   './data/questions.js',
   './data/questions_extra.js',
+  './data/textbook_part1.js',
+  './data/textbook_part2.js',
   './기출5개년/past5years.js'
 ];
 

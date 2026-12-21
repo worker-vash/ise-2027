@@ -29,6 +29,7 @@
     </div>
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="home">🏠 오늘의 1시간</button>
+      <button class="tab" data-tab="textbook">📖 핵심 교재 본문</button>
       <button class="tab" data-tab="roadmap">🗺️ 8주 로드맵 · 5과목</button>
       <button class="tab" data-tab="quiz">📝 문제풀이 · 오답노트</button>
       <button class="tab" data-tab="past5">📂 최근 5년 기출 · 오답분석</button>
@@ -111,6 +112,38 @@
             </p>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB: 핵심 교재 본문 ==================== -->
+    <section id="tab-textbook" class="tab-panel">
+      <div class="card" style="margin-bottom: 18px;">
+        <div class="card-header" style="margin-bottom: 12px;">
+          <div>
+            <h2>📖 2027 산업안전기사 5과목 핵심 교재 본문 (전 30단원)</h2>
+            <p class="sub">문제를 풀기 전, 수험서처럼 단원별 개념·법령 수치 비교표·필수 공식·시험장 함정을 차례대로 정독하세요.</p>
+          </div>
+          <span class="pill pill-emerald" id="tb-progress-badge">0 / 30단원 정독</span>
+        </div>
+
+        <div class="tb-toolbar">
+          <div class="chip-group" id="tb-subject-chips">
+            <button class="chip active" data-subj="all">전체 5과목 (30단원)</button>
+            <button class="chip" data-subj="s1">1과목 안전관리·교육</button>
+            <button class="chip" data-subj="s2">2과목 인간공학·위험평가</button>
+            <button class="chip" data-subj="s3">3과목 기계안전</button>
+            <button class="chip" data-subj="s4">4과목 전기·화학(통합)</button>
+            <button class="chip" data-subj="s5">5과목 건설안전</button>
+          </div>
+          <div class="tb-search-wrap">
+            <input type="search" id="tb-search" class="tb-search" placeholder="🔎 키워드 검색 (예: 비계, 도수율, 방폭, 기울기)" />
+          </div>
+        </div>
+      </div>
+
+      <div class="textbook-layout">
+        <aside class="tb-toc-panel" id="tb-toc" aria-label="교재 단원 목차"></aside>
+        <article class="tb-reader-panel tb-font-md" id="tb-reader"></article>
       </div>
     </section>
 
@@ -346,6 +379,8 @@
   <script src="data/flashcards.js"></script>
   <script src="data/questions.js"></script>
   <script src="data/questions_extra.js"></script>
+  <script src="data/textbook_part1.js"></script>
+  <script src="data/textbook_part2.js"></script>
   <script src="기출5개년/past5years.js"></script>
   <script src="app.js"></script>
   <script>

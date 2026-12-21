@@ -12,7 +12,8 @@
     quizStats: {},         // { "q-101": { attempts, correct, wrong, nextReview: "YYYY-MM-DD", stage: 0 } }
     customQuestions: [],   // 사용자 직접 추가 CBT 오답 문제
     mockScores: [],        // [{ id, date, title, scores: { s1..s5 }, avg, pass }]
-    past5Reads: {}         // { "2026-3": 1, ... } 최근 5년 기출 회차별 회독 횟수
+    past5Reads: {},        // { "2026-3": 1, ... } 최근 5년 기출 회차별 회독 횟수
+    textbookRead: {}       // { "s1-0": true, ... } 핵심 교재 본문 단원별 정독 완료
   };
 
   // 단원(topic key)별 자동 진도 연동 매핑 (전 30개 단원 · 100문항 + 30암기카드 100% 연동)
@@ -164,6 +165,7 @@
     });
     if (tabName === "analytics") renderAnalytics();
     if (tabName === "home") renderHome();
+    if (tabName === "textbook") renderTextbook();
     if (tabName === "roadmap") { renderRoadmap(); renderSubjects(); }
     if (tabName === "past5") renderPast5AndErrorAnalysis();
   }
@@ -428,6 +430,7 @@
               <input type="checkbox" data-topic="${key}" ${checked ? "checked" : ""} />
               <span style="flex:1;">${t}</span>
               ${metaBadge}
+              <button type="button" class="topic-read-btn" data-open-tb="${key}" title="이 단원의 핵심 교재 본문 읽기">📖 본문</button>
             </label>
           </li>
         `;
@@ -454,6 +457,14 @@
         state.topicsDone[cb.dataset.topic] = cb.checked;
         saveState();
         renderSubjects();
+      });
+    });
+
+    grid.querySelectorAll("button[data-open-tb]").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openTextbookChapter(btn.dataset.openTb);
       });
     });
   }
@@ -1125,8 +1136,288 @@
     reader.readAsText(file);
   });
 
+  // ==================== TAB: 핵심 교재 본문 (30단원 전자책 리더) ====================
+  let tbSubjectFilter = "all";
+  let tbSearchQuery = "";
+  let tbActiveKey = "s1-0";
+  let tbFontScale = 1; // 0: sm, 1: md, 2: lg
+  const TB_FONT_CLASSES = ["tb-font-sm", "tb-font-md", "tb-font-lg"];
+
+  function getAllTextbookChapters() {
+    return Array.isArray(window.TEXTBOOK_CHAPTERS) ? window.TEXTBOOK_CHAPTERS : [];
+  }
+
+  function chapterMatchesQuery(ch, q) {
+    if (!q) return true;
+    const hay = [
+      ch.chapterNo,
+      ch.title,
+      ch.summary,
+      ch.examTip,
+      ch.lawRef,
+      ...(ch.sections || []).flatMap(sec => [
+        sec.heading,
+        sec.body,
+        ...(sec.points || []),
+        sec.formula ? `${sec.formula.expr} ${sec.formula.note}` : "",
+        sec.table ? [...(sec.table.headers || []), ...(sec.table.rows || []).flat()].join(" ") : ""
+      ])
+    ].join(" ").toLowerCase();
+    return hay.includes(q);
+  }
+
+  function getFilteredTextbookChapters() {
+    const q = tbSearchQuery.trim().toLowerCase();
+    return getAllTextbookChapters().filter(ch => {
+      if (tbSubjectFilter !== "all" && ch.subject !== tbSubjectFilter) return false;
+      return chapterMatchesQuery(ch, q);
+    });
+  }
+
+  function openTextbookChapter(topicKey) {
+    tbSubjectFilter = "all";
+    tbSearchQuery = "";
+    tbActiveKey = topicKey;
+    const searchEl = document.getElementById("tb-search");
+    if (searchEl) searchEl.value = "";
+    document.querySelectorAll("#tb-subject-chips .chip").forEach(c => {
+      c.classList.toggle("active", c.dataset.subj === "all");
+    });
+    switchTab("textbook");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function renderTextbook() {
+    const tocEl = document.getElementById("tb-toc");
+    const readerEl = document.getElementById("tb-reader");
+    const badgeEl = document.getElementById("tb-progress-badge");
+    if (!tocEl || !readerEl) return;
+
+    if (!state.textbookRead) state.textbookRead = {};
+    const allChapters = getAllTextbookChapters();
+    const readCount = allChapters.filter(c => state.textbookRead[c.topicKey]).length;
+    if (badgeEl) badgeEl.textContent = `${readCount} / ${allChapters.length}단원 정독`;
+
+    const filtered = getFilteredTextbookChapters();
+    if (filtered.length === 0) {
+      tocEl.innerHTML = `<p class="sub" style="padding:12px;">검색 조건에 맞는 단원이 없습니다.</p>`;
+      readerEl.innerHTML = `
+        <div style="text-align:center; padding:42px 16px;">
+          <p style="color:var(--text-muted); margin-bottom:12px;">"${escapeHtml(tbSearchQuery)}"에 해당하는 교재 내용을 찾지 못했습니다.</p>
+          <button type="button" class="btn btn-primary" id="btn-tb-reset-search">전체 30단원 보기</button>
+        </div>
+      `;
+      const resetBtn = document.getElementById("btn-tb-reset-search");
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          tbSubjectFilter = "all";
+          tbSearchQuery = "";
+          const sEl = document.getElementById("tb-search");
+          if (sEl) sEl.value = "";
+          document.querySelectorAll("#tb-subject-chips .chip").forEach(c => {
+            c.classList.toggle("active", c.dataset.subj === "all");
+          });
+          renderTextbook();
+        });
+      }
+      return;
+    }
+
+    if (!filtered.some(c => c.topicKey === tbActiveKey)) {
+      tbActiveKey = filtered[0].topicKey;
+    }
+
+    // 좌측 목차 렌더링 (과목별 그룹)
+    let tocHtml = "";
+    let lastSubj = "";
+    filtered.forEach(ch => {
+      if (ch.subject !== lastSubj) {
+        lastSubj = ch.subject;
+        const sObj = subjectById(ch.subject);
+        if (sObj) {
+          tocHtml += `<div class="tb-toc-group-title" style="color:${sObj.color};">${sObj.code} · ${escapeHtml(sObj.shortName)}</div>`;
+        }
+      }
+      const isActive = ch.topicKey === tbActiveKey;
+      const isRead = !!state.textbookRead[ch.topicKey];
+      tocHtml += `
+        <button type="button" class="tb-toc-item ${isActive ? "active" : ""}" data-tb-key="${ch.topicKey}">
+          <span class="tb-toc-no">${escapeHtml(ch.chapterNo)}</span>
+          <span class="tb-toc-title">${escapeHtml(ch.title)}</span>
+          ${isRead ? `<span class="tb-toc-check" title="정독 완료">✓</span>` : ""}
+        </button>
+      `;
+    });
+    tocEl.innerHTML = tocHtml;
+    tocEl.querySelectorAll(".tb-toc-item").forEach(btn => {
+      btn.addEventListener("click", () => {
+        tbActiveKey = btn.dataset.tbKey;
+        renderTextbook();
+        if (window.innerWidth <= 920) {
+          readerEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    });
+
+    // 우측 교재 본문 렌더링
+    const activeIdx = filtered.findIndex(c => c.topicKey === tbActiveKey);
+    const ch = filtered[activeIdx];
+    const subj = subjectById(ch.subject);
+    const isRead = !!state.textbookRead[ch.topicKey];
+    const link = TOPIC_LINK_MAP[ch.topicKey] || { q: [], fc: [] };
+
+    readerEl.className = `tb-reader-panel ${TB_FONT_CLASSES[tbFontScale]}`;
+
+    const sectionsHtml = (ch.sections || []).map(sec => {
+      let block = `<div class="tb-section">`;
+      block += `<h3 class="tb-section-heading">${escapeHtml(sec.heading)}</h3>`;
+      if (sec.body) {
+        block += `<p class="tb-body">${escapeHtml(sec.body)}</p>`;
+      }
+      if (sec.formula) {
+        block += `
+          <div class="tb-formula">
+            <div class="tb-formula-expr">${escapeHtml(sec.formula.expr)}</div>
+            ${sec.formula.note ? `<div class="tb-formula-note">${escapeHtml(sec.formula.note)}</div>` : ""}
+          </div>
+        `;
+      }
+      if (sec.table && sec.table.headers && sec.table.rows) {
+        block += `
+          <div class="tb-table-wrap">
+            <table class="tb-table">
+              <thead><tr>${sec.table.headers.map(h => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead>
+              <tbody>
+                ${sec.table.rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+      if (sec.points && sec.points.length > 0) {
+        block += `<ul class="tb-points">${sec.points.map(pt => `<li>${escapeHtml(pt)}</li>`).join("")}</ul>`;
+      }
+      block += `</div>`;
+      return block;
+    }).join("");
+
+    readerEl.innerHTML = `
+      <div class="tb-chapter-top">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span class="pill" style="background:${subj.color}22; color:${subj.color};">${subj.code} · ${escapeHtml(ch.chapterNo)}단원</span>
+          <span class="pill pill-blue">⏱️ 약 ${ch.readMin || 5}분 정독</span>
+          ${isRead ? `<span class="pill pill-emerald">✅ 정독 완료</span>` : ""}
+        </div>
+        <div class="tb-font-controls">
+          <button type="button" class="tb-font-btn" id="btn-tb-font-down" title="글자 작게">가-</button>
+          <button type="button" class="tb-font-btn" id="btn-tb-font-up" title="글자 크게">가+</button>
+        </div>
+      </div>
+
+      <h2 class="tb-chapter-title">${escapeHtml(ch.title)}</h2>
+
+      <div class="tb-summary-box">
+        <span class="tb-summary-label">📌 이 단원의 핵심 한눈에 보기</span>
+        ${escapeHtml(ch.summary)}
+      </div>
+
+      ${sectionsHtml}
+
+      ${ch.examTip ? `
+        <div class="tb-tip-box">
+          <div class="tb-tip-title">🎯 시험장 함정 & 암기 팁</div>
+          <div>${escapeHtml(ch.examTip)}</div>
+        </div>
+      ` : ""}
+
+      ${ch.lawRef ? `<div class="tb-law-ref">📜 근거 법령 · 출처: ${escapeHtml(ch.lawRef)}</div>` : ""}
+
+      <div class="tb-reader-footer">
+        <button type="button" class="btn btn-outline" id="btn-tb-prev" ${activeIdx <= 0 ? "disabled" : ""}>← 이전 단원</button>
+        <div class="tb-footer-center">
+          ${link.q.length > 0 ? `<button type="button" class="btn btn-outline" id="btn-tb-solve-q">📝 이 단원 문제 풀기 (${link.q.length}문항)</button>` : ""}
+          <button type="button" class="btn ${isRead ? "btn-outline" : "btn-primary"}" id="btn-tb-toggle-read">
+            ${isRead ? "✅ 정독 완료됨 (해제)" : "✅ 이 단원 정독 완료"}
+          </button>
+        </div>
+        <button type="button" class="btn btn-outline" id="btn-tb-next" ${activeIdx >= filtered.length - 1 ? "disabled" : ""}>다음 단원 →</button>
+      </div>
+    `;
+
+    document.getElementById("btn-tb-font-down").addEventListener("click", () => {
+      tbFontScale = Math.max(0, tbFontScale - 1);
+      renderTextbook();
+    });
+    document.getElementById("btn-tb-font-up").addEventListener("click", () => {
+      tbFontScale = Math.min(TB_FONT_CLASSES.length - 1, tbFontScale + 1);
+      renderTextbook();
+    });
+
+    document.getElementById("btn-tb-toggle-read").addEventListener("click", () => {
+      const nextVal = !state.textbookRead[ch.topicKey];
+      state.textbookRead[ch.topicKey] = nextVal;
+      if (nextVal) {
+        addStudyMinutes(ch.readMin || 5);
+      } else {
+        saveState();
+      }
+      renderTextbook();
+    });
+
+    const solveBtn = document.getElementById("btn-tb-solve-q");
+    if (solveBtn) {
+      solveBtn.addEventListener("click", () => {
+        const qSet = new Set(link.q);
+        const targetQs = allQuestions().filter(q => qSet.has(q.id));
+        if (targetQs.length > 0) {
+          currentQuizList = targetQs;
+          currentQuizIndex = 0;
+          currentAnswered = false;
+          switchTab("quiz");
+          renderQuizStage();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+    }
+
+    const prevBtn = document.getElementById("btn-tb-prev");
+    if (prevBtn && activeIdx > 0) {
+      prevBtn.addEventListener("click", () => {
+        tbActiveKey = filtered[activeIdx - 1].topicKey;
+        renderTextbook();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
+    const nextBtn = document.getElementById("btn-tb-next");
+    if (nextBtn && activeIdx < filtered.length - 1) {
+      nextBtn.addEventListener("click", () => {
+        tbActiveKey = filtered[activeIdx + 1].topicKey;
+        renderTextbook();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
+  }
+
+  document.querySelectorAll("#tb-subject-chips .chip").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#tb-subject-chips .chip").forEach(c => c.classList.remove("active"));
+      btn.classList.add("active");
+      tbSubjectFilter = btn.dataset.subj;
+      renderTextbook();
+    });
+  });
+
+  const tbSearchInput = document.getElementById("tb-search");
+  if (tbSearchInput) {
+    tbSearchInput.addEventListener("input", () => {
+      tbSearchQuery = tbSearchInput.value;
+      renderTextbook();
+    });
+  }
+
   function initAll() {
     renderHome();
+    renderTextbook();
     renderRoadmap();
     renderSubjects();
     loadQuizSet();
